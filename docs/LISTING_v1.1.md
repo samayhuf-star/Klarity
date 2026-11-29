@@ -31,7 +31,7 @@ Private by design: no account, no ads, and your app list never leaves your devic
 Subscriptions renew automatically unless cancelled at least 24 hours before the period ends. Manage or cancel in your Apple ID settings. Terms: https://samayhuf-star.github.io/Klarity/terms.html
 
 ## Keywords (100)
-screen time,app limit,focus,mindful,pause,habit,doomscroll,detox,self control,breathe,block,wellbeing
+screen time,app limit,focus,mindful,pause,habit,doomscroll,detox,self control,breathe,wellbeing
 
 ## What's new (1.1)
 A new Klarity: pauses now come from Apple Screen Time, no Shortcuts setup needed. Daily time limits, a breathing pause before every distracting app, and new weekly insights.
