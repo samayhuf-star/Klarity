@@ -2,7 +2,10 @@
   "expo": {
     "name": "Klarity",
     "slug": "klarity",
-    "scheme": "klarity",
+    "scheme": [
+      "klarity",
+      "device-activity"
+    ],
     "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -32,7 +35,8 @@
         ],
         "UIBackgroundModes": [
           "remote-notification"
-        ]
+        ],
+        "NSFamilyControlsUsageDescription": "Klarity uses Screen Time to add a calm pause before the apps you choose. Your choices stay on this iPhone."
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
@@ -85,11 +89,22 @@
         ]
       },
       "entitlements": {
-        "aps-environment": "production"
+        "aps-environment": "production",
+        "com.apple.security.application-groups": [
+          "group.com.samayhuf.klarity"
+        ]
       }
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "16.4"
+          }
+        }
+      ],
       [
         "expo-notifications",
         {
@@ -101,6 +116,12 @@
         {
           "mode": "production",
           "disableLocation": true
+        }
+      ],
+      [
+        "react-native-device-activity",
+        {
+          "appGroup": "group.com.samayhuf.klarity"
         }
       ]
     ],

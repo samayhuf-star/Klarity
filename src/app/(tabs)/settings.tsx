@@ -2,15 +2,13 @@ import { useState } from 'react';
 import { Alert, Linking, Share, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import * as Notifications from 'expo-notifications';
+import { setCheckin } from '@/lib/checkin';
 import { initialState, useStore } from '@/lib/store';
 import { Button, C, Card, Chip, H1, H2, P, Row, Screen, Stepper } from '@/components/ui';
 import type { AppRule } from '@/lib/logic';
 import { CONFIG, FREE_APP_LIMIT } from '@/lib/config';
 import { restore, usePlus } from '@/lib/purchases';
 import { applyPushConsent } from '@/lib/push';
-
-const REMINDER_ID = 'klarity-daily';
 
 function validRule(r: unknown): r is AppRule {
   const x = r as AppRule;
@@ -39,16 +37,9 @@ export default function Settings() {
   const setReminder = async (on: boolean) => {
     try {
       if (on) {
-        const p = await Notifications.requestPermissionsAsync();
-        if (!p.granted) return setMsg('Notifications are off for Klarity in iOS Settings.');
-        await Notifications.cancelAllScheduledNotificationsAsync();
-        await Notifications.scheduleNotificationAsync({
-          identifier: REMINDER_ID,
-          content: { title: 'Klarity', body: 'Take a minute to see how today went.' },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: 20, minute: 0 },
-        });
+        if (!(await setCheckin(true, state.checkinHour))) return setMsg('Notifications are off for Klarity in iOS Settings.');
       } else {
-        await Notifications.cancelAllScheduledNotificationsAsync();
+        await setCheckin(false);
       }
       update((s) => ({ ...s, reminders: on }));
       setMsg('');
@@ -142,8 +133,19 @@ export default function Settings() {
       <Stepper label="Minutes per open" value={state.avgSessionMin} min={1} max={30} disabled={locked} onChange={(v) => update((s) => ({ ...s, avgSessionMin: v }))} fmt={(v) => `${v} min`} />
       <P dim>Used to estimate time kept. It's a rough guide, not a measurement.</P>
 
-      <H2>Connection</H2>
-      <Button label="Shortcuts setup and status" kind="ghost" onPress={() => router.push('/setup')} />
+      <H2>Profile</H2>
+      <TextInput
+        accessibilityLabel="Your name"
+        value={state.name}
+        editable={!locked}
+        onChangeText={(t) => update((s) => ({ ...s, name: t.slice(0, 24) }))}
+        placeholder="Your first name"
+        placeholderTextColor={C.mut}
+        style={{ color: C.fg, borderColor: C.line, borderWidth: 1, borderRadius: 18, padding: 14, fontSize: 16 }}
+      />
+
+      <H2>Apps and Screen Time</H2>
+      <Button label="Choose paused apps" kind="ghost" onPress={() => router.push('/apps')} />
 
       <H2>Evening check-in</H2>
       <Row>

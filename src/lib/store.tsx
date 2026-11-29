@@ -17,6 +17,17 @@ export type State = {
   pushTips: boolean; // consent for OneSignal tips and updates (off until the user opts in)
   lockPin: string | null;
   lockUntil: number;
+  // On-device profile from onboarding (never leaves the phone).
+  name: string;
+  autopilot: string | null; // "Do you often open apps without meaning to?"
+  goals: string[];
+  hurts: string | null; // sleep / work / both / not really
+  hardest: string | null; // time of day the habit slips most
+  pauseSec: number;
+  checkinHour: number; // evening check-in time (24h), used only if reminders is on
+  // Screen Time (Family Controls) selection; the token itself lives in the App Group.
+  selectionCount: number;
+  strict: boolean;
 };
 
 export const initialState = (): State => ({
@@ -34,6 +45,15 @@ export const initialState = (): State => ({
   pushTips: false,
   lockPin: null,
   lockUntil: 0,
+  name: '',
+  autopilot: null,
+  goals: [],
+  hurts: null,
+  hardest: null,
+  pauseSec: 10,
+  checkinHour: 20,
+  selectionCount: 0,
+  strict: false,
 });
 
 const KEY = 'klarity.state.v1';

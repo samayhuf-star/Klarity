@@ -79,7 +79,7 @@ export default function RuleEditor() {
       <Row>
         <Chip label={rule.strict ? 'Strict: on' : 'Strict: off'} on={rule.strict} disabled={locked} onPress={() => (rule.strict ? set({ strict: false }) : plus ? set({ strict: true }) : router.push('/paywall'))} />
       </Row>
-      <P dim>Strict blocks the app inside the scheduled window and after the daily limit. Klarity only works while your Shortcuts automation is on, and you can always switch it off in Shortcuts.</P>
+      <P dim>Strict blocks the app inside the scheduled window and after the daily limit.</P>
 
       <View style={{ height: 20 }} />
       <Button label="Done" onPress={() => router.back()} />

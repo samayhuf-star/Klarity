@@ -4,14 +4,28 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { addEvent, useStore } from '@/lib/store';
 import { Button, C, H1, P, Screen } from '@/components/ui';
-import { SWAPS, decide, fmtDelay, opensToday, promptFor } from '@/lib/logic';
+import { SWAPS, decide, fmtDelay, opensToday, promptFor, type AppRule } from '@/lib/logic';
+import { GRACE_MIN, graceUnlock } from '@/lib/screentime';
 
 type Phase = 'init' | 'wait' | 'choice' | 'swap' | 'blocked' | 'grace' | 'missing' | 'done';
 
 export default function Pause() {
   const { id, src } = useLocalSearchParams<{ id: string; src?: string }>();
   const { state, update, ready } = useStore();
-  const rule = state.rules.find((r) => r.id === id);
+  // id "shield" = opened from the Screen Time shield. The app itself is an opaque token we can't name.
+  const shield = id === 'shield';
+  const shieldRule: AppRule = {
+    id: 'shield',
+    name: 'the app',
+    scheme: '',
+    baseDelay: state.pauseSec,
+    growBy: 2,
+    dailyOpens: state.strict ? state.goalOpens : 0,
+    strict: state.strict,
+    graceMin: GRACE_MIN,
+    window: null,
+  };
+  const rule = shield ? shieldRule : state.rules.find((r) => r.id === id);
   const [phase, setPhase] = useState<Phase>('init');
   const [left, setLeft] = useState(0);
   const [breathIn, setBreathIn] = useState(true);
@@ -31,6 +45,7 @@ export default function Pause() {
     if (external) update((s) => ({ ...s, lastExternalPause: now }));
 
     const inGrace = (state.graceUntil[rule.id] ?? 0) > now;
+    if (inGrace && shield) return setPhase('grace');
     if (inGrace) {
       const last = state.lastBounce[rule.id] ?? 0;
       if (now - last > 8000) {
@@ -108,6 +123,10 @@ export default function Pause() {
       ...addEvent(s, { t: now, app: rule.id, kind: 'open' }),
       graceUntil: { ...s.graceUntil, [rule.id]: now + rule.graceMin * 60_000 },
     }));
+    if (shield) {
+      graceUnlock().then((ok) => (ok ? setPhase('grace') : setErr("Couldn't lift the pause. Please try again.")));
+      return;
+    }
     Linking.openURL(rule.scheme).catch(() => setErr(`Couldn't open ${rule.name}. Is it installed?`));
   };
 
@@ -188,7 +207,11 @@ export default function Pause() {
               You're in your {rule.graceMin}-minute window
             </Text>
             <P dim style={{ textAlign: 'center', marginVertical: 16 }}>No pause needed right now.</P>
-            <Button label={`Return to ${rule.name}`} onPress={() => Linking.openURL(rule.scheme).catch(() => setErr(`Couldn't open ${rule.name}.`))} />
+            {shield ? (
+              <P dim style={{ textAlign: 'center', marginBottom: 16 }}>Go back to it from your Home Screen. The pause returns after {rule.graceMin} minutes.</P>
+            ) : (
+              <Button label={`Return to ${rule.name}`} onPress={() => Linking.openURL(rule.scheme).catch(() => setErr(`Couldn't open ${rule.name}.`))} />
+            )}
             <View style={{ height: 10 }} />
             <Button label="Back to Klarity" kind="ghost" onPress={() => router.replace('/')} />
           </>
@@ -196,7 +219,7 @@ export default function Pause() {
 
         {phase === 'done' && (
           <>
-            <Text accessibilityRole="header" style={{ color: C.fg, fontSize: 26, textAlign: 'center', fontWeight: '700' }}>Nice. That's a win. 🌿</Text>
+            <Text accessibilityRole="header" style={{ color: C.fg, fontSize: 26, textAlign: 'center', fontWeight: '700' }}>Nice. That's a win.</Text>
             <P dim style={{ textAlign: 'center', marginVertical: 16 }}>You can lock your phone or go back to what you were doing.</P>
             <Button label="Back to Klarity" onPress={() => router.replace('/')} />
           </>

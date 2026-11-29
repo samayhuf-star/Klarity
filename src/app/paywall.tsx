@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, C, Card, H1, P, Screen } from '@/components/ui';
 import { CONFIG, FALLBACK_PRICE, PLAN_ORDER, TRIAL_DAYS, type PlanKind } from '@/lib/config';
 import { buy, loadOffer, restore, usePlus, type Offer } from '@/lib/purchases';
+import { useStore } from '@/lib/store';
+import { applyShield } from '@/lib/screentime';
 
 const PLANS = PLAN_ORDER;
 const TITLE: Record<PlanKind, string> = { weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly', lifetime: 'Lifetime' };
@@ -24,6 +26,7 @@ export default function Paywall() {
   const { from } = useLocalSearchParams<{ from?: string }>();
   const insets = useSafeAreaInsets();
   const plus = usePlus();
+  const { state } = useStore();
   const [offer, setOffer] = useState<Offer>({});
   const [loaded, setLoaded] = useState(false);
   const [pick, setPick] = useState<PlanKind>('yearly');
@@ -40,7 +43,11 @@ export default function Paywall() {
   }, []);
 
   const close = () => {
-    if (from === 'onboarding') router.replace('/setup');
+    if (from === 'onboarding') {
+      // Start pausing the chosen apps now (free plan or Pro) and land on Today. No Shortcuts setup.
+      applyShield({ strict: false, name: state.name });
+      router.replace('/');
+    }
     else if (router.canGoBack()) router.back();
     else router.replace('/');
   };
@@ -101,10 +108,10 @@ export default function Paywall() {
         <Text style={{ color: C.fg, fontSize: 20 }}>✕</Text>
       </Pressable>
       <Screen>
-        <H1>Klarity Pro</H1>
+        <H1>{state.name ? `${state.name}, keep the pause going.` : 'Klarity Pro'}</H1>
         <P dim>The pause stays free for up to 3 apps. Pro adds more room to build calmer habits.</P>
         <Card style={{ marginTop: 14 }}>
-          <P>• Pause as many apps as you like, plus any app by URL scheme</P>
+          <P>• Pause as many apps as you like</P>
           <P>• Scheduled focus blocks and Strict mode</P>
           <P>• 30-day insights history</P>
         </Card>
@@ -117,11 +124,11 @@ export default function Paywall() {
             accessibilityState={{ selected: pick === k }}
             accessibilityLabel={`${TITLE[k]}. ${planLine(k, offer, loaded)}`}
             onPress={() => setPick(k)}
-            style={{ backgroundColor: C.card, borderWidth: 2, borderColor: pick === k ? C.acc : C.line, borderRadius: 14, padding: 14, marginBottom: 10 }}
+            style={{ backgroundColor: C.card, borderWidth: 2, borderColor: pick === k ? C.acc : C.line, borderRadius: 22, padding: 16, marginBottom: 10 }}
           >
             <Text style={{ color: C.fg, fontSize: 17, fontWeight: '600' }}>
               {TITLE[k]}
-              {k === 'yearly' ? <Text style={{ color: C.acc, fontSize: 13 }}>  Best value</Text> : null}
+              {k === 'yearly' ? <Text style={{ color: C.gold, fontSize: 13 }}>  Best value</Text> : null}
             </Text>
             <Text style={{ color: C.mut, fontSize: 15, marginTop: 4 }}>{planLine(k, offer, loaded)}</Text>
           </Pressable>
@@ -130,6 +137,11 @@ export default function Paywall() {
         {busy ? <ActivityIndicator color={C.acc} style={{ marginVertical: 14 }} /> : <Button testID="paywall-buy" label={cta} onPress={purchase} />}
         <View style={{ height: 8 }} />
         <Button testID="paywall-restore" label="Restore purchases" kind="ghost" disabled={busy} onPress={doRestore} />
+        {from === 'onboarding' && (
+          <Text testID="paywall-free" accessibilityRole="button" onPress={close} style={{ color: C.mut, textAlign: 'center', marginTop: 14, fontSize: 15 }}>
+            Continue with the free plan (3 apps)
+          </Text>
+        )}
 
         <P dim style={{ fontSize: 12, lineHeight: 17, marginTop: 14 }}>
           Payment is charged to your Apple ID when you confirm, or when the free trial ends. Subscriptions renew automatically at the same price unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in your Apple ID settings. Lifetime is a single payment.
