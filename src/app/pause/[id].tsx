@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { addEvent, useStore } from '@/lib/store';
 import { Button, C, H1, P, Screen } from '@/components/ui';
 import { SWAPS, decide, fmtDelay, opensToday, promptFor, type AppRule } from '@/lib/logic';
-import { GRACE_MIN, graceUnlock } from '@/lib/screentime';
+import { GRACE_MIN, capReachedToday, graceUnlock } from '@/lib/screentime';
 
 type Phase = 'init' | 'wait' | 'choice' | 'swap' | 'blocked' | 'grace' | 'missing' | 'done';
 
@@ -118,6 +118,10 @@ export default function Pause() {
   }
 
   const openApp = () => {
+    if (shield && state.dailyCapMin && capReachedToday()) {
+      setErr(`You've reached your ${state.dailyCapMin}-minute daily limit. These apps open again at midnight.`);
+      return;
+    }
     const now = Date.now();
     update((s) => ({
       ...addEvent(s, { t: now, app: rule.id, kind: 'open' }),

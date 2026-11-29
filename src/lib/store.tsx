@@ -28,6 +28,7 @@ export type State = {
   // Screen Time (Family Controls) selection; the token itself lives in the App Group.
   selectionCount: number;
   strict: boolean;
+  dailyCapMin: number | null; // Pro: total minutes per day across selected apps, then shield until midnight
 };
 
 export const initialState = (): State => ({
@@ -54,6 +55,7 @@ export const initialState = (): State => ({
   checkinHour: 20,
   selectionCount: 0,
   strict: false,
+  dailyCapMin: null,
 });
 
 const KEY = 'klarity.state.v1';

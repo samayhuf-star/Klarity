@@ -3,10 +3,10 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { DeviceActivitySelectionSheetView } from 'react-native-device-activity';
 import { useStore } from '@/lib/store';
-import { Button, C, Card, H1, H2, P, Row, Screen, Stepper } from '@/components/ui';
+import { Button, C, Card, Chip, H1, H2, P, Row, Screen, Stepper } from '@/components/ui';
 import { FREE_APP_LIMIT } from '@/lib/config';
 import { usePlus } from '@/lib/purchases';
-import { SELECTION_ID, applyShield, authState, requestAuth, saveSelection, selectionCount } from '@/lib/screentime';
+import { SELECTION_ID, applyShield, authState, requestAuth, saveSelection, selectionCount, setDailyCap } from '@/lib/screentime';
 import * as DA from 'react-native-device-activity';
 
 const openPaywall = () => router.push('/paywall');
@@ -38,6 +38,13 @@ export default function Apps() {
     if (v && !plus) return openPaywall();
     update((s) => ({ ...s, strict: v }));
     applyShield({ strict: v, name: state.name });
+  };
+
+  const CAPS: (number | null)[] = [null, 30, 60, 90, 120];
+  const setCap = (m: number | null) => {
+    if (m && !plus) return openPaywall();
+    update((s) => ({ ...s, dailyCapMin: m }));
+    setDailyCap(m);
   };
 
   return (
@@ -81,6 +88,7 @@ export default function Apps() {
               onDismissRequest={() => {
                 setPicker(false);
                 applyShield({ strict: state.strict, name: state.name });
+                if (state.dailyCapMin) setDailyCap(state.dailyCapMin); // re-arm the cap on the new selection
               }}
               onSelectionChange={(e) => {
                 const t = e.nativeEvent.familyActivitySelection;
@@ -132,6 +140,22 @@ export default function Apps() {
         </Row>
       </Card>
 
+      <H2>Daily limit</H2>
+      <Card>
+        <P dim>After this much total time in your chosen apps, the shield stays up until midnight. {plus ? '' : 'Part of Klarity Pro.'}</P>
+        <Row style={{ marginTop: 10, flexWrap: 'wrap' }}>
+          {CAPS.map((m) => (
+            <Chip
+              key={String(m)}
+              testID={`apps-cap-${m ?? 'off'}`}
+              label={m ? `${m} min` : 'Off'}
+              on={(state.dailyCapMin ?? null) === m}
+              disabled={locked}
+              onPress={() => setCap(m)}
+            />
+          ))}
+        </Row>
+      </Card>
     </Screen>
   );
 }

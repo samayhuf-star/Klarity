@@ -134,3 +134,47 @@ export async function graceUnlock(): Promise<boolean> {
 
 /** URL the Shield Action opens (library default). Routed to the pause screen in _layout. */
 export const SHIELD_URL_PREFIX = 'device-activity://';
+
+export const CAP_ACTIVITY = 'klarity_cap';
+const CAP_EVENT = 'cap_reached';
+
+/**
+ * Daily time cap (Pro). A repeating all-day DeviceActivity schedule with one threshold event on the
+ * selected apps. When the threshold is reached the Monitor extension re-applies the shield, and
+ * capReachedToday() makes the app refuse grace unlocks until midnight. Pass null to turn it off.
+ */
+export async function setDailyCap(minutes: number | null): Promise<boolean> {
+  if (!isSupported()) return false;
+  try {
+    DA.stopMonitoring([CAP_ACTIVITY]);
+    if (!minutes || authState() !== 'approved') return !minutes;
+    const token = DA.getFamilyActivitySelectionId(SELECTION_ID);
+    if (!token) return false;
+    DA.configureActions({
+      activityName: CAP_ACTIVITY,
+      callbackName: 'eventDidReachThreshold',
+      eventName: CAP_EVENT,
+      actions: [{ type: 'blockSelection', familyActivitySelectionId: SELECTION_ID }],
+    });
+    await DA.startMonitoring(
+      CAP_ACTIVITY,
+      { intervalStart: { hour: 0, minute: 0, second: 0 }, intervalEnd: { hour: 23, minute: 59, second: 59 }, repeats: true },
+      [{ eventName: CAP_EVENT, familyActivitySelection: token, threshold: { hour: Math.floor(minutes / 60), minute: minutes % 60 } }],
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** True when today's cap threshold fired (read from the extension's event log). */
+export function capReachedToday(now = new Date()): boolean {
+  if (!isSupported()) return false;
+  return safe(
+    () =>
+      DA.getEvents(CAP_ACTIVITY).some(
+        (e) => e.callbackName === 'eventDidReachThreshold' && new Date(e.lastCalledAt).toDateString() === now.toDateString(),
+      ),
+    false,
+  );
+}
