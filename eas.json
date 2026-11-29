@@ -6,14 +6,23 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_ONESIGNAL_APP_ID": "10965344-0a21-4522-8c0e-78cf9361bf5d"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_ONESIGNAL_APP_ID": "10965344-0a21-4522-8c0e-78cf9361bf5d"
+      }
     },
     "production": {
       "autoIncrement": true,
-      "environment": "production"
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_ONESIGNAL_APP_ID": "10965344-0a21-4522-8c0e-78cf9361bf5d"
+      }
     }
   },
   "submit": {
