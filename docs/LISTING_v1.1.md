@@ -1,5 +1,5 @@
 # App Store listing draft: Klarity v1.1 (Screen Time rebuild)
-Draft only. Apply in ASC once v1.0 review finishes and the v1.1 build exists. No AI wording.
+Draft only. Apply in ASC once v1.0 review finishes and the v1.1 build exists. Follow DECISIONS rule 8 for wording.
 
 **Name:** Klarity: Mindful Pause
 **Subtitle (30):** Pause before you scroll
