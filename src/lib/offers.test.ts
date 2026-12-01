@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ALL_PRODUCT_IDS, FALLBACK_PRICE, PRODUCT_IDS, SUBSCRIPTION_IDS, TRIAL_DAYS } from './config.ts';
 import { formatPlanLine, freeTrialDays } from './introOffer.ts';
 import { pickOneSignalAppId, resolveOneSignalAppId } from './oneSignalAppId.ts';
@@ -59,6 +60,17 @@ test('store intro offers of 7 days or 1 week count as a 7-day trial', () => {
     7,
   );
   assert.equal(freeTrialDays({ introductoryPricePaymentModeIOS: 'pay-as-you-go' }), null);
+});
+
+const ONESIGNAL_APP_ID = '10965344-0a21-4522-8c0e-78cf9361bf5d';
+
+test('Klarity OneSignal App ID is set in app config and the production EAS env', () => {
+  const app = JSON.parse(readFileSync('app.json', 'utf8'));
+  const eas = JSON.parse(readFileSync('eas.json', 'utf8'));
+  assert.equal(app.expo.extra.oneSignalAppId, ONESIGNAL_APP_ID);
+  assert.equal(eas.build.production.env.EXPO_PUBLIC_ONESIGNAL_APP_ID, ONESIGNAL_APP_ID);
+  assert.equal(resolveOneSignalAppId(ONESIGNAL_APP_ID), ONESIGNAL_APP_ID);
+  assert.equal(pickOneSignalAppId(undefined, app.expo.extra.oneSignalAppId), ONESIGNAL_APP_ID);
 });
 
 test('OneSignal App ID no-ops when missing or PENDING', () => {
