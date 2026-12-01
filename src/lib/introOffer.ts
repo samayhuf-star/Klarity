@@ -1,5 +1,7 @@
 // Introductory free-trial copy for the paywall. Pure, no native imports, so it can be unit tested.
 
+import type { PlanKind } from './config';
+
 type Period = { unit?: string | null; value?: number | null } | null | undefined;
 
 export interface OfferLike {
@@ -16,9 +18,13 @@ export interface ProductLike {
   introductoryPriceNumberOfPeriodsIOS?: string | null;
 }
 
-export type PlanKind = 'monthly' | 'yearly' | 'lifetime';
-
 const DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 };
+
+const PERIOD: Record<Exclude<PlanKind, 'lifetime'>, string> = {
+  weekly: 'week',
+  monthly: 'month',
+  yearly: 'year',
+};
 
 /** Length in days of the product's introductory free trial, or null when it has none. */
 export function freeTrialDays(p: ProductLike | null | undefined): number | null {
@@ -39,6 +45,22 @@ export function freeTrialDays(p: ProductLike | null | undefined): number | null 
   return null;
 }
 
+/** Price line for a paywall plan card. Lifetime never mentions a trial. */
+export function formatPlanLine(plan: {
+  kind: PlanKind;
+  price: string;
+  trialDays?: number | null;
+}): string {
+  if (plan.kind === 'lifetime') {
+    return `${plan.price} one-time purchase. Yours forever, no trial, no renewal.`;
+  }
+  const per = PERIOD[plan.kind];
+  if (plan.trialDays && plan.trialDays > 0) {
+    return `${plan.trialDays} days free, then ${plan.price}/${per}, cancel anytime`;
+  }
+  return `${plan.price}/${per}, cancel anytime`;
+}
+
 /**
  * Price line on a plan card. The trial sentence shows only when the store
  * reported an eligible free-trial offer and a localized price is available.
@@ -53,6 +75,6 @@ export function planPriceText(plan: {
   if (plan.kind === 'lifetime' || !plan.trialDays || plan.trialDays <= 0 || !plan.price) {
     return plan.current;
   }
-  const period = plan.kind === 'yearly' ? 'year' : 'month';
-  return `Try ${plan.trialDays} days free, then ${plan.price}/${period}`;
+  const per = PERIOD[plan.kind];
+  return `Try ${plan.trialDays} days free, then ${plan.price}/${per}`;
 }

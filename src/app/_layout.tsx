@@ -4,11 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider } from '@/lib/store';
 import { C } from '@/components/ui';
+import { initOneSignal } from '@/lib/onesignal';
 import { initPurchases } from '@/lib/purchases';
 
 export default function RootLayout() {
   useEffect(() => {
     void initPurchases();
+    void initOneSignal();
   }, []);
   return (
     <SafeAreaProvider>

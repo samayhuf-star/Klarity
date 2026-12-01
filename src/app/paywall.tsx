@@ -4,19 +4,18 @@ import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, C, Card, H1, P, Screen } from '@/components/ui';
 import { CONFIG, FALLBACK_PRICE, PRODUCT_IDS, TRIAL_DAYS, type PlanKind } from '@/lib/config';
+import { formatPlanLine } from '@/lib/introOffer';
 import { buy, loadOffer, restore, usePlus, type Offer } from '@/lib/purchases';
 
-const PLANS: PlanKind[] = ['yearly', 'monthly', 'lifetime'];
-const TITLE: Record<PlanKind, string> = { monthly: 'Monthly', yearly: 'Yearly', lifetime: 'Lifetime' };
+const PLANS: PlanKind[] = ['yearly', 'monthly', 'weekly', 'lifetime'];
+const TITLE: Record<PlanKind, string> = { weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly', lifetime: 'Lifetime' };
 
-/** Price line for a plan card. Trial copy shows unless the App Store says this Apple ID has no trial left. */
-function planLine(kind: PlanKind, offer: Offer, loaded: boolean): string {
+/** Store display price when present; otherwise the US list price. Trial days come from the store once a product is loaded. */
+function planLine(kind: PlanKind, offer: Offer): string {
   const plan = offer[kind];
-  const price = plan?.price ?? FALLBACK_PRICE[kind];
-  if (kind === 'lifetime') return `${price} one-time purchase. Yours forever, no trial, no renewal.`;
-  const per = kind === 'yearly' ? 'year' : 'month';
-  const trial = plan ? plan.trialDays : loaded ? null : TRIAL_DAYS;
-  return trial ? `${trial} days free, then ${price}/${per}, cancel anytime` : `${price}/${per}, cancel anytime`;
+  const live = plan?.price?.trim();
+  const trialDays = kind === 'lifetime' ? null : plan ? plan.trialDays : TRIAL_DAYS;
+  return formatPlanLine({ kind, price: live || FALLBACK_PRICE[kind], trialDays });
 }
 
 export default function Paywall() {
@@ -24,15 +23,14 @@ export default function Paywall() {
   const insets = useSafeAreaInsets();
   const plus = usePlus();
   const [offer, setOffer] = useState<Offer>({});
-  const [loaded, setLoaded] = useState(false);
   const [pick, setPick] = useState<PlanKind>('yearly');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    loadOffer()
-      .then((o) => alive && setOffer(o))
-      .finally(() => alive && setLoaded(true));
+    loadOffer().then((o) => {
+      if (alive) setOffer(o);
+    });
     return () => {
       alive = false;
     };
@@ -78,7 +76,8 @@ export default function Paywall() {
   };
 
   const sel = offer[pick];
-  const cta = pick === 'lifetime' ? 'Unlock Pro forever' : sel?.trialDays || (!loaded && !sel) ? `Start ${TRIAL_DAYS}-day free trial` : 'Subscribe';
+  const trialDays = pick === 'lifetime' ? null : sel ? sel.trialDays : TRIAL_DAYS;
+  const cta = pick === 'lifetime' ? 'Unlock Pro forever' : trialDays ? `Start ${trialDays}-day free trial` : 'Subscribe';
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }} testID="paywall-screen">
@@ -107,12 +106,12 @@ export default function Paywall() {
             testID={`paywall-plan-${k}`}
             accessibilityRole="radio"
             accessibilityState={{ selected: pick === k }}
-            accessibilityLabel={`${TITLE[k]}. ${planLine(k, offer, loaded)}`}
+            accessibilityLabel={`${TITLE[k]}. ${planLine(k, offer)}`}
             onPress={() => setPick(k)}
             style={{ backgroundColor: C.card, borderWidth: 2, borderColor: pick === k ? C.acc : C.line, borderRadius: 14, padding: 14, marginBottom: 10 }}
           >
             <Text style={{ color: C.fg, fontSize: 17, fontWeight: '600' }}>{TITLE[k]}</Text>
-            <Text style={{ color: C.mut, fontSize: 15, marginTop: 4 }}>{planLine(k, offer, loaded)}</Text>
+            <Text style={{ color: C.mut, fontSize: 15, marginTop: 4 }}>{planLine(k, offer)}</Text>
           </Pressable>
         ))}
 
@@ -121,7 +120,7 @@ export default function Paywall() {
         <Button testID="paywall-restore" label="Restore purchases" kind="ghost" disabled={busy} onPress={doRestore} />
 
         <P dim style={{ fontSize: 12, lineHeight: 17, marginTop: 14 }}>
-          Payment is charged to your Apple ID when you confirm, or when the free trial ends. Subscriptions renew automatically at the same price unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in your Apple ID settings. Lifetime is a single payment.
+          Payment is charged to your Apple ID when you confirm, or when the 7-day free trial ends. Weekly, monthly, and yearly subscriptions renew automatically at the same price unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in your Apple ID settings. Lifetime is a single payment.
         </P>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 10 }}>
           <Text testID="paywall-terms" accessibilityRole="link" style={{ color: C.acc, fontSize: 13 }} onPress={() => Linking.openURL(CONFIG.termsUrl).catch(() => {})}>
