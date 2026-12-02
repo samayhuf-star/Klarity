@@ -15,7 +15,9 @@
       "appleTeamId": "PGLT2QZX88",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "UIBackgroundModes": ["remote-notification"],
+        "UIBackgroundModes": [
+          "remote-notification"
+        ],
         "LSApplicationQueriesSchemes": [
           "instagram",
           "tiktok",
@@ -51,14 +53,6 @@
       }
     },
     "plugins": [
-      [
-        "onesignal-expo-plugin",
-        {
-          "mode": "production",
-          "disableLocation": true,
-          "iPhoneDeploymentTarget": "16.4"
-        }
-      ],
       "expo-router",
       [
         "expo-notifications",
