@@ -12,7 +12,10 @@
       "distribution": "internal"
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_ONESIGNAL_APP_ID": "10965344-0a21-4522-8c0e-78cf9361bf5d"
+      }
     }
   },
   "submit": {

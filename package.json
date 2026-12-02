@@ -13,8 +13,10 @@
     "expo-notifications": "~58.1.8",
     "expo-router": "~58.0.30",
     "expo-status-bar": "~58.0.4",
+    "onesignal-expo-plugin": "^2.8.1",
     "react": "19.3.0",
     "react-native": "0.88.1",
+    "react-native-onesignal": "^5.6.0",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1"
   },
@@ -28,7 +30,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --experimental-strip-types --test src/lib/logic.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/logic.test.ts src/lib/offers.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "private": true

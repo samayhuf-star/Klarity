@@ -197,7 +197,7 @@ export default function Settings() {
 
       <H2>Privacy</H2>
       <P dim>
-        Klarity has no account, no ads and no analytics, and it never sends your data anywhere. Rules and history live only on this iPhone. Klarity can't see what you do inside other apps. Optional Klarity Pro purchases are handled by Apple.
+        Klarity has no account, no ads and no analytics. Rules and history live only on this iPhone and are not uploaded. Klarity can't see what you do inside other apps. Optional Klarity Pro purchases are handled by Apple.
       </P>
 
       <H2>Data</H2>
