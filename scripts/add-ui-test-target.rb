@@ -22,7 +22,11 @@ target.build_configurations.each do |config|
   s['GENERATE_INFOPLIST_FILE'] = 'YES'
   s['IPHONEOS_DEPLOYMENT_TARGET'] = '16.4'
   s['TARGETED_DEVICE_FAMILY'] = '1,2'
+  s['SWIFT_VERSION'] = '5.0'
+  s['PRODUCT_NAME'] = 'KlarityUITests'
+  s['PRODUCT_MODULE_NAME'] = 'KlarityUITests'
   s['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.samayhuf.klarity.uitests'
+  s['WRAPPER_EXTENSION'] = 'xctest'
   s['TEST_TARGET_NAME'] = app.name
   s['CODE_SIGNING_ALLOWED'] = 'YES'
   s['CODE_SIGN_IDENTITY'] = '-'
@@ -30,6 +34,7 @@ target.build_configurations.each do |config|
   s['DEVELOPMENT_TEAM'] = ''
   s['LD_RUNPATH_SEARCH_PATHS'] = '$(inherited) @executable_path/Frameworks @loader_path/Frameworks'
   s['SDKROOT'] = 'iphoneos'
+  s['SUPPORTED_PLATFORMS'] = 'iphonesimulator iphoneos'
 end
 project.save
 
