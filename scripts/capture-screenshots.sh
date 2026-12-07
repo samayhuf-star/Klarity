@@ -7,7 +7,7 @@ RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in j
 echo "runtime $RT"
 xcrun simctl list devicetypes | grep -iE "iphone|ipad"
 pick() { xcrun simctl list devicetypes -j | python3 -c "import json,sys;n=sys.argv[1:];d={x['name']:x['identifier'] for x in json.load(sys.stdin)['devicetypes']};print(next((d[k] for k in n if k in d),''))" "$@"; }
-SIZES="69:$(pick 'iPhone 17 Pro Max' 'iPhone 16 Pro Max') 65:$(pick 'iPhone 11 Pro Max' 'iPhone XS Max') se:$(pick 'iPhone SE (3rd generation)' 'iPhone SE (2nd generation)' 'iPhone 16e' 'iPhone 17e')"
+SIZES="69:$(pick 'iPhone 17 Pro Max' 'iPhone 16 Pro Max') 65:$(pick 'iPhone 11 Pro Max' 'iPhone XS Max') se:$(pick 'iPhone SE (3rd generation)' 'iPhone SE (2nd generation)' 'iPhone 16e' 'iPhone 17e') ipad:$(pick 'iPad Air 11-inch (M3)' 'iPad Air 11-inch (M4)' 'iPad Air 11-inch (M2)' 'iPad (A16)' 'iPad Pro 11-inch (M4)')"
 echo "$SIZES"
 shot() { sleep "${3:-4}"; xcrun simctl io "$1" screenshot "$OUT/$2.png" && echo "shot $2"; }
 for pair in $SIZES; do
