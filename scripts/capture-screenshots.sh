@@ -5,7 +5,7 @@ APP="$1"; OUT="$GITHUB_WORKSPACE/screenshots-out"; mkdir -p "$OUT"
 BID=com.samayhuf.klarity
 RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']];print(r[-1]['identifier'])")
 echo "runtime $RT"
-xcrun simctl list devicetypes | grep -i iphone
+xcrun simctl list devicetypes | grep -iE "iphone|ipad"
 pick() { xcrun simctl list devicetypes -j | python3 -c "import json,sys;n=sys.argv[1:];d={x['name']:x['identifier'] for x in json.load(sys.stdin)['devicetypes']};print(next((d[k] for k in n if k in d),''))" "$@"; }
 SIZES="69:$(pick 'iPhone 17 Pro Max' 'iPhone 16 Pro Max') 65:$(pick 'iPhone 11 Pro Max' 'iPhone XS Max') se:$(pick 'iPhone SE (3rd generation)' 'iPhone SE (2nd generation)' 'iPhone 16e' 'iPhone 17e')"
 echo "$SIZES"
