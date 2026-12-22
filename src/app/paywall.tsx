@@ -1,21 +1,43 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, C, Card, H1, P, Screen } from '@/components/ui';
-import { CONFIG, FALLBACK_PRICE, PRODUCT_IDS, TRIAL_DAYS, type PlanKind } from '@/lib/config';
+import { CONFIG, PRODUCT_IDS, type PlanKind } from '@/lib/config';
 import { formatPlanLine } from '@/lib/introOffer';
-import { buy, loadOffer, restore, usePlus, type Offer } from '@/lib/purchases';
+import { buy, loadOffer, loadOfferStatus, restore, usePlus, type Offer } from '@/lib/purchases';
 
 const PLANS: PlanKind[] = ['yearly', 'monthly', 'weekly', 'lifetime'];
 const TITLE: Record<PlanKind, string> = { weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly', lifetime: 'Lifetime' };
 
-/** Store display price when present; otherwise the US list price. Trial days come from the store once a product is loaded. */
-function planLine(kind: PlanKind, offer: Offer): string {
+type PaywallPhase = 'loading' | 'ready' | 'unavailable';
+
+const STORE_UNAVAILABLE = "Couldn't reach the App Store… Check your internet connection and try again.";
+
+function priced(offer: Offer, kind: PlanKind): boolean {
+  return !!offer[kind]?.price?.trim();
+}
+
+function pricedPlans(offer: Offer): PlanKind[] {
+  return PLANS.filter((k) => priced(offer, k));
+}
+
+/** Store display price and intro-offer eligibility only. Never a hardcoded fallback. */
+function planLine(kind: PlanKind, offer: Offer, phase: PaywallPhase): string {
+  if (phase === 'loading') return 'Loading price…';
   const plan = offer[kind];
   const live = plan?.price?.trim();
-  const trialDays = kind === 'lifetime' ? null : plan ? plan.trialDays : TRIAL_DAYS;
-  return formatPlanLine({ kind, price: live || FALLBACK_PRICE[kind], trialDays });
+  if (!live) return 'Unavailable right now';
+  const trialDays = kind === 'lifetime' ? null : plan?.trialDays ?? null;
+  return formatPlanLine({ kind, price: live, trialDays });
+}
+
+function renewalCopy(pick: PlanKind, offer: Offer, phase: PaywallPhase): string {
+  const trialDays = phase === 'ready' && pick !== 'lifetime' ? offer[pick]?.trialDays ?? null : null;
+  const charge = trialDays
+    ? `Payment is charged to your Apple ID when you confirm, or when the ${trialDays}-day free trial ends.`
+    : 'Payment is charged to your Apple ID when you confirm.';
+  return `${charge} Weekly, monthly, and yearly subscriptions renew automatically at the same price unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in your Apple ID settings. Lifetime is a single payment.`;
 }
 
 export default function Paywall() {
@@ -23,18 +45,32 @@ export default function Paywall() {
   const insets = useSafeAreaInsets();
   const plus = usePlus();
   const [offer, setOffer] = useState<Offer>({});
+  const [phase, setPhase] = useState<PaywallPhase>('loading');
   const [pick, setPick] = useState<PlanKind>('yearly');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
-    loadOffer().then((o) => {
-      if (alive) setOffer(o);
-    });
-    return () => {
-      alive = false;
-    };
+  const loadPrices = useCallback(async () => {
+    setPhase('loading');
+    try {
+      const next = await loadOffer();
+      setOffer(next);
+      const status = await loadOfferStatus(next);
+      const available = pricedPlans(next);
+      if (status === 'unavailable' || available.length === 0) {
+        setPhase('unavailable');
+        return;
+      }
+      setPhase('ready');
+      setPick((current) => (priced(next, current) ? current : available[0]));
+    } catch {
+      setOffer({});
+      setPhase('unavailable');
+    }
   }, []);
+
+  useEffect(() => {
+    void loadPrices();
+  }, [loadPrices]);
 
   const close = () => {
     if (from === 'onboarding') router.replace('/setup');
@@ -48,8 +84,12 @@ export default function Paywall() {
   }, [plus]);
 
   const purchase = async () => {
+    if (phase !== 'ready') {
+      await loadPrices();
+      return;
+    }
     const plan = offer[pick];
-    if (!plan) {
+    if (!plan?.price?.trim()) {
       Alert.alert('App Store unavailable', "Prices couldn't be loaded. Check your connection and try again.");
       return;
     }
@@ -66,18 +106,35 @@ export default function Paywall() {
   const doRestore = async () => {
     setBusy(true);
     try {
-      const ok = await restore();
-      Alert.alert(ok ? 'Restored' : 'Nothing to restore', ok ? 'Klarity Pro is active.' : 'No Klarity Pro purchase was found for this Apple ID.');
+      const result = await restore();
+      if (result === 'unavailable') {
+        Alert.alert("Couldn't reach the App Store", STORE_UNAVAILABLE);
+      } else {
+        Alert.alert(
+          result === 'restored' ? 'Restored' : 'Nothing to restore',
+          result === 'restored' ? 'Klarity Pro is active.' : 'No Klarity Pro purchase was found for this Apple ID.',
+        );
+      }
     } catch {
-      Alert.alert('Restore failed', 'Please try again.');
+      Alert.alert("Couldn't reach the App Store", STORE_UNAVAILABLE);
     } finally {
       setBusy(false);
     }
   };
 
+  const available = pricedPlans(offer);
+  const partial = phase === 'ready' && available.length < PLANS.length;
   const sel = offer[pick];
-  const trialDays = pick === 'lifetime' ? null : sel ? sel.trialDays : TRIAL_DAYS;
-  const cta = pick === 'lifetime' ? 'Unlock Pro forever' : trialDays ? `Start ${trialDays}-day free trial` : 'Subscribe';
+  const trialDays = pick === 'lifetime' ? null : sel?.trialDays ?? null;
+  const selectedPriced = priced(offer, pick);
+  const cta =
+    phase === 'unavailable' || (phase === 'ready' && !selectedPriced)
+      ? 'Retry loading prices'
+      : pick === 'lifetime'
+        ? 'Unlock Pro forever'
+        : trialDays
+          ? `Start ${trialDays}-day free trial`
+          : 'Subscribe';
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }} testID="paywall-screen">
@@ -100,27 +157,64 @@ export default function Paywall() {
           <P>• 30-day insights history</P>
         </Card>
 
-        {PLANS.map((k) => (
-          <Pressable
-            key={k}
-            testID={`paywall-plan-${k}`}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: pick === k }}
-            accessibilityLabel={`${TITLE[k]}. ${planLine(k, offer)}`}
-            onPress={() => setPick(k)}
-            style={{ backgroundColor: C.card, borderWidth: 2, borderColor: pick === k ? C.acc : C.line, borderRadius: 14, padding: 14, marginBottom: 10 }}
-          >
-            <Text style={{ color: C.fg, fontSize: 17, fontWeight: '600' }}>{TITLE[k]}</Text>
-            <Text style={{ color: C.mut, fontSize: 15, marginTop: 4 }}>{planLine(k, offer)}</Text>
-          </Pressable>
-        ))}
+        {PLANS.map((k) => {
+          const disabled = phase !== 'ready' || !priced(offer, k);
+          return (
+            <Pressable
+              key={k}
+              testID={`paywall-plan-${k}`}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: pick === k, disabled }}
+              accessibilityLabel={`${TITLE[k]}. ${planLine(k, offer, phase)}`}
+              disabled={disabled}
+              onPress={() => setPick(k)}
+              style={{
+                backgroundColor: C.card,
+                borderWidth: 2,
+                borderColor: pick === k ? C.acc : C.line,
+                borderRadius: 14,
+                padding: 14,
+                marginBottom: 10,
+                opacity: disabled && phase === 'ready' ? 0.45 : 1,
+              }}
+            >
+              <Text style={{ color: C.fg, fontSize: 17, fontWeight: '600' }}>{TITLE[k]}</Text>
+              <Text style={{ color: C.mut, fontSize: 15, marginTop: 4 }}>{planLine(k, offer, phase)}</Text>
+            </Pressable>
+          );
+        })}
 
-        {busy ? <ActivityIndicator color={C.acc} style={{ marginVertical: 14 }} /> : <Button testID="paywall-buy" label={cta} onPress={purchase} />}
+        {phase === 'loading' ? (
+          <View style={{ alignItems: 'center', marginVertical: 14 }}>
+            <ActivityIndicator color={C.acc} />
+            <P dim style={{ marginTop: 8 }}>Loading prices from the App Store…</P>
+          </View>
+        ) : null}
+
+        {phase === 'unavailable' ? (
+          <View style={{ marginBottom: 10 }}>
+            <P>{"Couldn't reach the App Store"}</P>
+            <View style={{ height: 8 }} />
+            <Button testID="paywall-retry" label="Retry" kind="ghost" disabled={busy} onPress={() => void loadPrices()} />
+          </View>
+        ) : null}
+
+        {partial ? (
+          <View style={{ marginBottom: 10 }}>
+            <Button testID="paywall-retry-partial" label="Retry" kind="ghost" disabled={busy} onPress={() => void loadPrices()} />
+          </View>
+        ) : null}
+
+        {busy ? (
+          <ActivityIndicator color={C.acc} style={{ marginVertical: 14 }} />
+        ) : phase === 'loading' ? null : (
+          <Button testID="paywall-buy" label={cta} onPress={purchase} />
+        )}
         <View style={{ height: 8 }} />
         <Button testID="paywall-restore" label="Restore purchases" kind="ghost" disabled={busy} onPress={doRestore} />
 
         <P dim style={{ fontSize: 12, lineHeight: 17, marginTop: 14 }}>
-          Payment is charged to your Apple ID when you confirm, or when the 7-day free trial ends. Weekly, monthly, and yearly subscriptions renew automatically at the same price unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in your Apple ID settings. Lifetime is a single payment.
+          {renewalCopy(pick, offer, phase)}
         </P>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 10 }}>
           <Text testID="paywall-terms" accessibilityRole="link" style={{ color: C.acc, fontSize: 13 }} onPress={() => Linking.openURL(CONFIG.termsUrl).catch(() => {})}>

@@ -1,24 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
-import {
-  fetchProducts,
-  finishTransaction,
-  getActiveSubscriptions,
-  getAvailablePurchases,
-  initConnection,
-  isEligibleForIntroOfferIOS,
-  isUserCancelledError,
-  purchaseErrorListener,
-  purchaseUpdatedListener,
-  requestPurchase,
-  restorePurchases as storeRestore,
-  type ProductOrSubscription,
-  type Purchase,
-} from 'expo-iap';
+import type { ProductOrSubscription, Purchase } from 'expo-iap';
 
 import { ALL_PRODUCT_IDS, PLAN_KIND, PRODUCT_IDS, SUBSCRIPTION_IDS, type PlanKind, type ProductId } from './config';
 import { freeTrialDays, type ProductLike } from './introOffer';
 
+type IapModule = typeof import('expo-iap');
+
+let iapModule: IapModule | null = null;
 let connected = false;
 let plus = false;
 let listenersReady = false;
@@ -33,9 +22,20 @@ function isKnownId(id: string): id is ProductId {
   return (ALL_PRODUCT_IDS as string[]).includes(id);
 }
 
+/** Load expo-iap only when the native module is present. Missing binaries no-op. */
+async function loadIap(): Promise<IapModule | null> {
+  if (iapModule) return iapModule;
+  try {
+    iapModule = await import('expo-iap');
+    return iapModule;
+  } catch {
+    return null;
+  }
+}
+
 function isCancel(error: unknown): boolean {
   try {
-    if (isUserCancelledError(error)) return true;
+    if (iapModule?.isUserCancelledError(error)) return true;
   } catch {
     // Fall through.
   }
@@ -44,13 +44,20 @@ function isCancel(error: unknown): boolean {
   return text.includes('cancel') || text.includes('user-cancelled');
 }
 
-async function introEligible(product: ProductOrSubscription | undefined): Promise<boolean> {
+function displayPriceOf(item: ProductOrSubscription): string | null {
+  const raw = (item as { displayPrice?: unknown }).displayPrice;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return trimmed ? trimmed : null;
+}
+
+async function introEligible(iap: IapModule, product: ProductOrSubscription | undefined): Promise<boolean> {
   if (!product) return false;
   if (Platform.OS !== 'ios') return true;
   const group = (product as { subscriptionGroupIdIOS?: string | null }).subscriptionGroupIdIOS;
   if (!group) return false;
   try {
-    return !!(await isEligibleForIntroOfferIOS(group));
+    return !!(await iap.isEligibleForIntroOfferIOS(group));
   } catch {
     return false;
   }
@@ -91,9 +98,11 @@ function ownedFrom(purchases: Purchase[], subs?: { productId: string; isActive?:
 
 async function refreshOwnership(): Promise<boolean> {
   if (!connected) return plus;
+  const iap = await loadIap();
+  if (!iap) return plus;
   try {
-    const purchases = await getAvailablePurchases();
-    const active = await getActiveSubscriptions([...SUBSCRIPTION_IDS]);
+    const purchases = await iap.getAvailablePurchases();
+    const active = await iap.getActiveSubscriptions([...SUBSCRIPTION_IDS]);
     const owned = ownedFrom(purchases ?? [], active ?? []);
     setPlus(Boolean(owned));
   } catch {
@@ -102,20 +111,20 @@ async function refreshOwnership(): Promise<boolean> {
   return plus;
 }
 
-function attachListeners() {
+function attachListeners(iap: IapModule) {
   if (listenersReady) return;
   listenersReady = true;
-  purchaseUpdatedListener((purchase: Purchase) => {
+  iap.purchaseUpdatedListener((purchase: Purchase) => {
     void (async () => {
       try {
-        await finishTransaction({ purchase, isConsumable: false });
+        await iap.finishTransaction({ purchase, isConsumable: false });
         if (isKnownId(purchase.productId)) setPlus(true);
       } catch {
         // Restore can finish an unsaved purchase later.
       }
     })();
   });
-  purchaseErrorListener((error) => {
+  iap.purchaseErrorListener((error) => {
     if (isCancel(error)) return;
   });
 }
@@ -125,9 +134,11 @@ export const purchasesReady = () => connected;
 export async function initPurchases() {
   if (connected || Platform.OS === 'web') return;
   try {
-    connected = !!(await initConnection());
+    const iap = await loadIap();
+    if (!iap) return;
+    connected = !!(await iap.initConnection());
     if (!connected) return;
-    attachListeners();
+    attachListeners(iap);
     await refreshOwnership();
   } catch {
     connected = false;
@@ -156,12 +167,24 @@ export type OfferPlan = {
 
 export type Offer = Partial<Record<PlanKind, OfferPlan>>;
 
+export type OfferStatus = 'ok' | 'unavailable';
+
+function planIsPriced(plan: OfferPlan | undefined): boolean {
+  return !!plan?.price?.trim();
+}
+
+function offerHasPricedPlan(offer: Offer): boolean {
+  return ALL_PRODUCT_IDS.some((id) => planIsPriced(offer[PLAN_KIND[id]]));
+}
+
 export async function loadOffer(): Promise<Offer> {
   if (Platform.OS === 'web') return {};
+  const iap = await loadIap();
+  if (!iap) return {};
   if (!connected) {
     try {
-      connected = !!(await initConnection());
-      if (connected) attachListeners();
+      connected = !!(await iap.initConnection());
+      if (connected) attachListeners(iap);
     } catch {
       return {};
     }
@@ -170,12 +193,12 @@ export async function loadOffer(): Promise<Offer> {
   let lifetime: ProductOrSubscription[] = [];
   let subs: ProductOrSubscription[] = [];
   try {
-    lifetime = (await fetchProducts({ skus: [PRODUCT_IDS.lifetime], type: 'in-app' })) ?? [];
+    lifetime = (await iap.fetchProducts({ skus: [PRODUCT_IDS.lifetime], type: 'in-app' })) ?? [];
   } catch {
     lifetime = [];
   }
   try {
-    subs = (await fetchProducts({ skus: [...SUBSCRIPTION_IDS], type: 'subs' })) ?? [];
+    subs = (await iap.fetchProducts({ skus: [...SUBSCRIPTION_IDS], type: 'subs' })) ?? [];
   } catch {
     subs = [];
   }
@@ -189,11 +212,11 @@ export async function loadOffer(): Promise<Offer> {
     if (!item) continue;
     const kind = PLAN_KIND[id];
     const daysFromOffer = kind === 'lifetime' ? null : freeTrialDays(item as ProductLike);
-    const days = daysFromOffer && (await introEligible(item)) ? daysFromOffer : null;
+    const days = daysFromOffer && (await introEligible(iap, item)) ? daysFromOffer : null;
     offer[kind] = {
       id,
       kind,
-      price: item.displayPrice ?? null,
+      price: displayPriceOf(item),
       product: item,
       trialDays: days,
     };
@@ -201,12 +224,28 @@ export async function loadOffer(): Promise<Offer> {
   return offer;
 }
 
+/** `'unavailable'` when the store cannot be reached or no plan has a live display price. A product missing `displayPrice` is treated as unavailable. */
+export async function loadOfferStatus(offer?: Offer): Promise<OfferStatus> {
+  try {
+    if (offer) return offerHasPricedPlan(offer) ? 'ok' : 'unavailable';
+    if (Platform.OS === 'web') return 'unavailable';
+    const iap = await loadIap();
+    if (!iap) return 'unavailable';
+    const loaded = await loadOffer();
+    return offerHasPricedPlan(loaded) ? 'ok' : 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+}
+
 /** Returns true when the purchase made the user a Pro member. User cancellation returns false. */
 export async function buy(id: ProductId): Promise<boolean> {
   if (!connected) return false;
+  const iap = await loadIap();
+  if (!iap) return false;
   try {
     if (id === PRODUCT_IDS.lifetime) {
-      await requestPurchase({
+      await iap.requestPurchase({
         request: { apple: { sku: id }, google: { skus: [id] } },
         type: 'in-app',
       });
@@ -214,7 +253,7 @@ export async function buy(id: ProductId): Promise<boolean> {
       const offer = await loadOffer();
       const item = Object.values(offer).find((p) => p?.id === id)?.product;
       const offerToken = item ? offerTokenFor(item) : undefined;
-      await requestPurchase({
+      await iap.requestPurchase({
         request: {
           apple: { sku: id },
           google: {
@@ -232,11 +271,21 @@ export async function buy(id: ProductId): Promise<boolean> {
   }
 }
 
-export async function restore(): Promise<boolean> {
-  if (!connected) {
-    await initPurchases();
+export type RestoreResult = 'restored' | 'nothing' | 'unavailable';
+
+export async function restore(): Promise<RestoreResult> {
+  try {
+    if (Platform.OS === 'web') return 'unavailable';
+    if (!connected) {
+      await initPurchases();
+    }
+    if (!connected) return 'unavailable';
+    const iap = await loadIap();
+    if (!iap) return 'unavailable';
+    await iap.restorePurchases();
+    const owned = await refreshOwnership();
+    return owned ? 'restored' : 'nothing';
+  } catch {
+    return 'unavailable';
   }
-  if (!connected) return false;
-  await storeRestore();
-  return refreshOwnership();
 }
