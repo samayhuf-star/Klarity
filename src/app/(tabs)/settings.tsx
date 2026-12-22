@@ -26,10 +26,17 @@ export default function Settings() {
   const doRestore = async () => {
     setRestoring(true);
     try {
-      const ok = await restore();
-      Alert.alert(ok ? 'Restored' : 'Nothing to restore', ok ? 'Klarity Pro is active.' : 'No Klarity Pro purchase was found for this Apple ID.');
+      const result = await restore();
+      if (result === 'unavailable') {
+        Alert.alert("Couldn't reach the App Store", "Couldn't reach the App Store… Check your internet connection and try again.");
+      } else {
+        Alert.alert(
+          result === 'restored' ? 'Restored' : 'Nothing to restore',
+          result === 'restored' ? 'Klarity Pro is active.' : 'No Klarity Pro purchase was found for this Apple ID.',
+        );
+      }
     } catch {
-      Alert.alert('Restore failed', 'Please try again.');
+      Alert.alert("Couldn't reach the App Store", "Couldn't reach the App Store… Check your internet connection and try again.");
     } finally {
       setRestoring(false);
     }

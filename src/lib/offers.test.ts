@@ -1,16 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ALL_PRODUCT_IDS, FALLBACK_PRICE, PRODUCT_IDS, SUBSCRIPTION_IDS, TRIAL_DAYS } from './config.ts';
+import * as config from './config.ts';
+import { ALL_PRODUCT_IDS, PRODUCT_IDS, SUBSCRIPTION_IDS } from './config.ts';
 import { formatPlanLine, freeTrialDays } from './introOffer.ts';
 import { pickOneSignalAppId, resolveOneSignalAppId } from './oneSignalAppId.ts';
 
-test('four Klarity Pro plans use the catalog fallback prices', () => {
-  assert.equal(TRIAL_DAYS, 7);
-  assert.equal(FALLBACK_PRICE.weekly, '$2.99');
-  assert.equal(FALLBACK_PRICE.monthly, '$5.99');
-  assert.equal(FALLBACK_PRICE.yearly, '$29.99');
-  assert.equal(FALLBACK_PRICE.lifetime, '$39.99');
+test('hardcoded fallback prices and trial days are removed', () => {
+  assert.equal('FALLBACK_PRICE' in config, false);
+  assert.equal('TRIAL_DAYS' in config, false);
+  const src = readFileSync('src/lib/config.ts', 'utf8');
+  assert.equal(src.includes('FALLBACK_PRICE'), false);
+  assert.equal(src.includes('TRIAL_DAYS'), false);
   assert.deepEqual(ALL_PRODUCT_IDS, [
     PRODUCT_IDS.weekly,
     PRODUCT_IDS.monthly,
@@ -21,21 +22,21 @@ test('four Klarity Pro plans use the catalog fallback prices', () => {
   assert.equal(PRODUCT_IDS.weekly, 'com.samayhuf.klarity.weekly');
 });
 
-test('plan cards state a 7-day trial for subscriptions and none for lifetime', () => {
+test('plan cards use the live store price and trial length', () => {
   assert.equal(
-    formatPlanLine({ kind: 'weekly', price: FALLBACK_PRICE.weekly, trialDays: TRIAL_DAYS }),
+    formatPlanLine({ kind: 'weekly', price: '$2.99', trialDays: 7 }),
     '7 days free, then $2.99/week, cancel anytime',
   );
   assert.equal(
-    formatPlanLine({ kind: 'monthly', price: FALLBACK_PRICE.monthly, trialDays: TRIAL_DAYS }),
+    formatPlanLine({ kind: 'monthly', price: '$5.99', trialDays: 7 }),
     '7 days free, then $5.99/month, cancel anytime',
   );
   assert.equal(
-    formatPlanLine({ kind: 'yearly', price: FALLBACK_PRICE.yearly, trialDays: TRIAL_DAYS }),
+    formatPlanLine({ kind: 'yearly', price: '$29.99', trialDays: 7 }),
     '7 days free, then $29.99/year, cancel anytime',
   );
   assert.equal(
-    formatPlanLine({ kind: 'lifetime', price: FALLBACK_PRICE.lifetime, trialDays: TRIAL_DAYS }),
+    formatPlanLine({ kind: 'lifetime', price: '$39.99', trialDays: 7 }),
     '$39.99 one-time purchase. Yours forever, no trial, no renewal.',
   );
   assert.equal(
@@ -60,6 +61,30 @@ test('store intro offers of 7 days or 1 week count as a 7-day trial', () => {
     7,
   );
   assert.equal(freeTrialDays({ introductoryPricePaymentModeIOS: 'pay-as-you-go' }), null);
+});
+
+test('privacy manifest declares Device ID and Product Interaction, and Telegram tg scheme is listed', () => {
+  const app = JSON.parse(readFileSync('app.json', 'utf8'));
+  const collected = app.expo.ios.privacyManifests.NSPrivacyCollectedDataTypes as {
+    NSPrivacyCollectedDataType: string;
+    NSPrivacyCollectedDataTypeLinked: boolean;
+    NSPrivacyCollectedDataTypeTracking: boolean;
+    NSPrivacyCollectedDataTypePurposes: string[];
+  }[];
+  for (const type of ['NSPrivacyCollectedDataTypeDeviceID', 'NSPrivacyCollectedDataTypeProductInteraction']) {
+    const entry = collected.find((item) => item.NSPrivacyCollectedDataType === type);
+    assert.ok(entry, `${type} missing from app.json`);
+    assert.equal(entry.NSPrivacyCollectedDataTypeLinked, false);
+    assert.equal(entry.NSPrivacyCollectedDataTypeTracking, false);
+    assert.deepEqual(entry.NSPrivacyCollectedDataTypePurposes, ['NSPrivacyCollectedDataTypePurposeAppFunctionality']);
+  }
+  const xml = readFileSync('PrivacyInfo.xcprivacy', 'utf8');
+  assert.match(xml, /NSPrivacyCollectedDataTypeDeviceID/);
+  assert.match(xml, /NSPrivacyCollectedDataTypeProductInteraction/);
+  assert.match(xml, /NSPrivacyCollectedDataTypePurposeAppFunctionality/);
+  const schemes = app.expo.ios.infoPlist.LSApplicationQueriesSchemes as string[];
+  assert.ok(schemes.includes('tg'));
+  assert.ok(schemes.includes('telegram'));
 });
 
 const ONESIGNAL_APP_ID = '10965344-0a21-4522-8c0e-78cf9361bf5d';
