@@ -134,11 +134,14 @@ export async function initPurchases() {
   }
 }
 
+const ANDROID_FREE = Platform.OS === 'android';
+
 export function usePlus(): boolean {
-  const [v, setV] = useState(plus);
+  // Android is 100% free with ads: every Pro feature is unlocked.
+  const [v, setV] = useState(ANDROID_FREE || plus);
   useEffect(() => {
     listeners.add(setV);
-    setV(plus);
+    setV(ANDROID_FREE || plus);
     return () => {
       listeners.delete(setV);
     };

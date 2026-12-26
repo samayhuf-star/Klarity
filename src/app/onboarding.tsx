@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Button, Chip, H1, H2, P, Row, Screen } from '@/components/ui';
 import { CATALOG, newRule } from '@/lib/catalog';
 import { useStore } from '@/lib/store';
@@ -22,6 +22,10 @@ export default function Onboarding() {
       firstUse: Date.now(),
       rules: CATALOG.filter((a) => picked.includes(a.id)).map(newRule),
     }));
+    if (Platform.OS === 'android') {
+      router.replace('/setup'); // Android is free with ads: no onboarding paywall
+      return;
+    }
     router.replace({ pathname: '/paywall', params: { from: 'onboarding' } });
   };
 

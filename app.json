@@ -76,7 +76,13 @@
       "oneSignalAppId": "10965344-0a21-4522-8c0e-78cf9361bf5d"
     },
     "android": {
-      "package": "com.samayhuf.klarity"
+      "package": "com.samayhuf.klarity",
+      "adaptiveIcon": {
+        "backgroundColor": "#2FB8D6",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
     },
     "description": "Klarity adds a calm pause before the apps you open on autopilot. Everything stays on your iPhone."
   }

@@ -4,7 +4,10 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-firebase/analytics": "^27.2.0",
+    "@react-native-firebase/app": "^27.2.0",
     "expo": "~58.0.23",
+    "expo-build-properties": "~58.0.12",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.15",
     "expo-haptics": "~58.0.7",
@@ -16,6 +19,7 @@
     "onesignal-expo-plugin": "^2.8.1",
     "react": "19.3.0",
     "react-native": "0.88.1",
+    "react-native-google-mobile-ads": "^17.6.1",
     "react-native-onesignal": "^5.6.0",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1"
@@ -27,8 +31,8 @@
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "node --experimental-strip-types --test src/lib/logic.test.ts src/lib/offers.test.ts",
     "typecheck": "tsc --noEmit"

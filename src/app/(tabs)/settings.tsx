@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Linking, Share, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Platform, Share, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as Notifications from 'expo-notifications';
@@ -120,17 +120,21 @@ export default function Settings() {
     <Screen>
       <H1>Settings</H1>
 
-      <H2>Klarity Pro</H2>
-      {plus ? (
-        <Card style={{ borderColor: C.acc }}>
-          <Text testID="settings-pro-active" style={{ color: C.acc, fontWeight: '600', fontSize: 16 }}>Klarity Pro is active</Text>
-          <P dim>Manage or cancel a subscription in your Apple ID settings.</P>
-        </Card>
-      ) : (
-        <Button testID="settings-pro" label="See Klarity Pro" onPress={() => router.push('/paywall')} />
+      {Platform.OS !== 'android' && (
+        <>
+        <H2>Klarity Pro</H2>
+        {plus ? (
+          <Card style={{ borderColor: C.acc }}>
+            <Text testID="settings-pro-active" style={{ color: C.acc, fontWeight: '600', fontSize: 16 }}>Klarity Pro is active</Text>
+            <P dim>Manage or cancel a subscription in your Apple ID settings.</P>
+          </Card>
+        ) : (
+          <Button testID="settings-pro" label="See Klarity Pro" onPress={() => router.push('/paywall')} />
+        )}
+        <View style={{ height: 8 }} />
+        <Button testID="settings-restore" label={restoring ? 'Restoring…' : 'Restore purchases'} kind="ghost" disabled={restoring} onPress={doRestore} />
+        </>
       )}
-      <View style={{ height: 8 }} />
-      <Button testID="settings-restore" label={restoring ? 'Restoring…' : 'Restore purchases'} kind="ghost" disabled={restoring} onPress={doRestore} />
       <Row style={{ marginTop: 10, justifyContent: 'center', gap: 24 }}>
         <Text accessibilityRole="link" style={{ color: C.acc }} onPress={() => Linking.openURL(CONFIG.termsUrl).catch(() => {})}>Terms of Use</Text>
         <Text accessibilityRole="link" style={{ color: C.acc }} onPress={() => Linking.openURL(CONFIG.privacyUrl).catch(() => {})}>Privacy Policy</Text>
@@ -197,7 +201,9 @@ export default function Settings() {
 
       <H2>Privacy</H2>
       <P dim>
-        Klarity has no account, no ads and no analytics. Rules and history live only on this iPhone and are not uploaded. Klarity can't see what you do inside other apps. Optional Klarity Pro purchases are handled by Apple.
+        {Platform.OS === 'android'
+          ? "Klarity is free on Android and supported by ads. Rules and history live only on this phone and are not uploaded. Klarity can't see what you do inside other apps."
+          : "Klarity has no account, no ads and no analytics. Rules and history live only on this iPhone and are not uploaded. Klarity can't see what you do inside other apps. Optional Klarity Pro purchases are handled by Apple."}
       </P>
 
       <H2>Data</H2>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from 'react-native';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, C, Card, H1, P, Screen } from '@/components/ui';
 import { CONFIG, FALLBACK_PRICE, PRODUCT_IDS, TRIAL_DAYS, type PlanKind } from '@/lib/config';
@@ -19,6 +19,11 @@ function planLine(kind: PlanKind, offer: Offer): string {
 }
 
 export default function Paywall() {
+  if (Platform.OS === 'android') return <Redirect href="/" />;
+  return <PaywallScreen />;
+}
+
+function PaywallScreen() {
   const { from } = useLocalSearchParams<{ from?: string }>();
   const insets = useSafeAreaInsets();
   const plus = usePlus();
